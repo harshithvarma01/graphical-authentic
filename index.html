@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Graphical Auth</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --danger: #ef4444;
+            --success: #22c55e;
+            --bg: #f8fafc;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .auth-card {
+            background: white;
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            text-align: center;
+            width: 320px;
+        }
+
+        .timer-bar {
+            width: 100%;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 4px;
+            margin: 15px 0;
+            overflow: hidden;
+        }
+
+        #progress {
+            width: 100%;
+            height: 100%;
+            background: var(--primary);
+            transition: width 1s linear;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            background: #f1f5f9;
+            border: 2px solid transparent;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .cell:hover { background: #e2e8f0; }
+        .cell.selected { border-color: var(--primary); background: #dbeafe; }
+
+        #message {
+            font-weight: bold;
+            min-height: 24px;
+            margin-top: 15px;
+        }
+
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        button:disabled { background: #cbd5e1; }
+    </style>
+</head>
+<body>
+
+<div class="auth-card">
+    <h2>Secure Login</h2>
+    <p>Select the <b>3 Stars (⭐)</b></p>
+    
+    <div class="timer-bar">
+        <div id="progress"></div>
+    </div>
+    <div id="timer-text">Time: 10s</div>
+
+    <div id="auth-grid" class="grid"></div>
+
+    <button id="reset-btn" onclick="initGame()">Reset Grid</button>
+    <div id="message"></div>
+</div>
+
+<script>
+    const icons = ['⭐', '🍎', '🚗', '👻', '💎', '🍄', '⭐', '🔥', '⭐', '🌈', '☀', '🍀', '💣', '🍕', '🔑', '🔔'];
+    const TARGET_ICON = '⭐';
+    const HONEYPOT_ICON = '💣'; // Clicking this = Instant fail
+    
+    let userPattern = [];
+    let timeLeft = 10;
+    let timerInterval = null;
+    let isGameOver = false;
+
+    function initGame() {
+        // Reset Variables
+        userPattern = [];
+        timeLeft = 10;
+        isGameOver = false;
+        clearInterval(timerInterval);
+        timerInterval = null;
+        
+        // Reset UI
+        document.getElementById('message').innerText = "";
+        document.getElementById('progress').style.width = "100%";
+        document.getElementById('progress').style.backgroundColor = "var(--primary)";
+        document.getElementById('timer-text').innerText = "Time: 10s";
+        
+        const gridElement = document.getElementById('auth-grid');
+        gridElement.innerHTML = '';
+
+        // Shuffle icons
+        const shuffled = [...icons].sort(() => Math.random() - 0.5);
+
+        shuffled.forEach(icon => {
+            const cell = document.createElement('div');
+            cell.className = 'cell';
+            cell.innerText = icon;
+            cell.onclick = () => handleInput(cell, icon);
+            gridElement.appendChild(cell);
+        });
+        
+        // Start timer automatically
+        startTimer();
+    }
+
+    function startTimer() {
+        if (timerInterval) return;
+        
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            document.getElementById('timer-text').innerText = `Time: ${timeLeft}s`;
+            document.getElementById('progress').style.width = (timeLeft * 10) + "%";
+
+            if (timeLeft <= 0) {
+                endGame("Time Expired!");
+            }
+        }, 1000);
+    }
+
+    function handleInput(cell, icon) {
+        if (isGameOver) return;
+        
+        if (cell.classList.contains('selected')) return; // Prevent double clicking same cell
+
+        cell.classList.add('selected');
+        userPattern.push(icon);
+
+        // Honeypot logic: If they click the bomb, they fail immediately
+        if (icon === HONEYPOT_ICON) {
+            endGame("Security Triggered: Manual Lockout!");
+            return;
+        }
+
+        // Auto-check if they have selected 3 items
+        if (userPattern.length === 3) {
+            validate();
+        }
+    }
+
+    function validate() {
+        const correctCount = userPattern.filter(icon => icon === TARGET_ICON).length;
+        
+        if (correctCount === 3) {
+            endGame("✅ Identity Verified!", true);
+        } else {
+            endGame("❌ Authentication Failed!");
+        }
+    }
+
+    function endGame(msg, isSuccess = false) {
+        isGameOver = true;
+        clearInterval(timerInterval);
+        const msgEl = document.getElementById('message');
+        msgEl.innerText = msg;
+        msgEl.style.color = isSuccess ? "var(--success)" : "var(--danger)";
+        document.getElementById('progress').style.backgroundColor = isSuccess ? "var(--success)" : "var(--danger)";
+    }
+
+    // Initialize on load
+    initGame();
+</script>
+
+</body>
+</html>
